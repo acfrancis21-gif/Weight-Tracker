@@ -1,0 +1,811 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Progress">
+<meta name="theme-color" content="#0d0d0d">
+<title>Progress Tracker</title>
+
+<!-- Inline manifest via JS blob (no server needed) -->
+<script>
+// Inject manifest
+const manifest = {
+  name: "Body Progress Tracker",
+  short_name: "Progress",
+  start_url: ".",
+  display: "standalone",
+  background_color: "#0d0d0d",
+  theme_color: "#0d0d0d",
+  description: "Track your body transformation and weight loss",
+  icons: [
+    { src: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='32' fill='%230d0d0d'/%3E%3Ctext x='96' y='130' text-anchor='middle' font-size='110' font-family='system-ui'%3E💪%3C/text%3E%3C/svg%3E", sizes: "192x192", type: "image/svg+xml" },
+    { src: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='80' fill='%230d0d0d'/%3E%3Ctext x='256' y='360' text-anchor='middle' font-size='300' font-family='system-ui'%3E💪%3C/text%3E%3C/svg%3E", sizes: "512x512", type: "image/svg+xml" }
+  ]
+};
+const blob = new Blob([JSON.stringify(manifest)], {type: 'application/json'});
+const manifestUrl = URL.createObjectURL(blob);
+const link = document.createElement('link');
+link.rel = 'manifest';
+link.href = manifestUrl;
+document.head.appendChild(link);
+</script>
+
+<!-- Apple touch icon inline -->
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='28' fill='%230d0d0d'/%3E%3Ctext x='90' y='125' text-anchor='middle' font-size='100' font-family='system-ui'%3E💪%3C/text%3E%3C/svg%3E">
+
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Bebas+Neue&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0d0d0d;
+    --surface: #111111;
+    --surface2: #1a1a1a;
+    --border: #222222;
+    --accent: #c8ff00;
+    --text: #f0f0f0;
+    --muted: #555555;
+    --green: #4ade80;
+    --red: #f87171;
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  html, body {
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Mono', 'Courier New', monospace;
+    overflow: hidden;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  #app {
+    height: 100vh;
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* Header */
+  .header {
+    padding: calc(var(--safe-top) + 16px) 20px 12px;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+    background: var(--bg);
+  }
+  .header-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+  .header-eyebrow { font-size: 9px; letter-spacing: 3px; color: var(--accent); text-transform: uppercase; margin-bottom: 2px; }
+  .header-title { font-family: 'Bebas Neue', sans-serif; font-size: 36px; line-height: 1; letter-spacing: 2px; color: #fff; }
+  .stats-row { display: flex; gap: 0; margin-top: 12px; border-top: 1px solid var(--border); padding-top: 12px; }
+  .stat { flex: 1; text-align: center; border-right: 1px solid var(--border); }
+  .stat:last-child { border-right: none; }
+  .stat-val { font-family: 'Bebas Neue', sans-serif; font-size: 22px; color: var(--accent); line-height: 1; }
+  .stat-label { font-size: 8px; color: var(--muted); letter-spacing: 1.5px; text-transform: uppercase; margin-top: 2px; }
+
+  /* Tabs */
+  .tabs {
+    display: flex;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+    background: var(--bg);
+  }
+  .tab {
+    flex: 1; padding: 12px 4px; background: none; border: none;
+    border-bottom: 2px solid transparent; color: var(--muted);
+    font-family: 'DM Mono', monospace; font-size: 11px; cursor: pointer;
+    transition: all 0.15s; display: flex; align-items: center; justify-content: center; gap: 5px;
+  }
+  .tab.active { border-bottom-color: var(--accent); color: var(--accent); }
+
+  /* Scrollable content */
+  .content {
+    flex: 1;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 20px 16px calc(var(--safe-bottom) + 20px);
+  }
+
+  /* Upload zone */
+  .upload-zone {
+    border: 2px dashed var(--border);
+    border-radius: 12px;
+    padding: 28px 16px;
+    text-align: center;
+    background: var(--surface);
+    margin-bottom: 20px;
+    transition: all 0.2s;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .upload-zone.dragging { border-color: var(--accent); background: rgba(200,255,0,0.04); }
+  .upload-zone .icon { font-size: 32px; margin-bottom: 8px; }
+  .upload-zone .hint { font-size: 13px; color: #aaa; }
+  .upload-zone .hint span { color: var(--accent); }
+  .upload-zone .sub { font-size: 11px; color: #444; margin-top: 4px; }
+
+  .label-row { display: flex; gap: 8px; margin-top: 14px; align-items: center; }
+  .label-row input { flex: 1; background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; color: var(--text); padding: 9px 12px; font-family: 'DM Mono', monospace; font-size: 12px; outline: none; }
+
+  /* Photo grid */
+  .photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+  .photo-card { position: relative; border-radius: 10px; overflow: hidden; aspect-ratio: 3/4; background: var(--surface); }
+  .photo-card img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .photo-overlay {
+    position: absolute; inset: 0;
+    background: linear-gradient(to top, rgba(0,0,0,0.92) 0%, transparent 55%);
+    display: flex; flex-direction: column; justify-content: flex-end; padding: 10px;
+    opacity: 0; transition: opacity 0.2s;
+  }
+  .photo-card:active .photo-overlay, .photo-card.show-overlay .photo-overlay { opacity: 1; }
+  .photo-label { font-size: 11px; color: #fff; font-weight: 500; margin-bottom: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .photo-date { font-size: 9px; color: #aaa; margin-bottom: 8px; }
+  .overlay-btns { display: flex; gap: 5px; }
+  .overlay-btn { flex: 1; padding: 5px 0; border-radius: 5px; font-family: 'DM Mono', monospace; font-size: 10px; cursor: pointer; border: 1px solid; transition: all 0.15s; background: #1a1a1a; }
+  .overlay-btn.edit { color: var(--accent); border-color: rgba(200,255,0,0.4); }
+  .overlay-btn.del { color: #aaa; border-color: #333; }
+  .overlay-btn:active { opacity: 0.7; }
+
+  /* Empty state */
+  .empty { text-align: center; color: #333; padding: 60px 0; font-size: 12px; }
+  .empty .big { font-size: 36px; margin-bottom: 12px; }
+
+  /* Compare */
+  .compare-btns { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
+  .compare-btn { padding: 10px 20px; border-radius: 8px; font-family: 'DM Mono', monospace; font-size: 12px; cursor: pointer; transition: all 0.15s; border: 1px solid var(--accent); background: var(--surface2); color: var(--accent); }
+  .compare-btn.selecting { background: var(--accent); color: var(--bg); }
+  .compare-btn.clear { border-color: var(--border); color: var(--muted); background: none; }
+  .compare-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .compare-panel { background: var(--surface); border-radius: 10px; overflow: hidden; border: 1px solid var(--border); }
+  .compare-header { padding: 10px 12px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+  .compare-side-label { font-family: 'Bebas Neue', sans-serif; font-size: 18px; letter-spacing: 2px; color: var(--accent); }
+  .compare-img { width: 100%; aspect-ratio: 3/4; object-fit: contain; background: #0a0a0a; display: block; }
+  .compare-placeholder { aspect-ratio: 3/4; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #333; font-size: 11px; gap: 6px; }
+  .compare-caption { padding: 8px 12px; font-size: 11px; color: var(--muted); }
+  .diff-box { margin-top: 14px; background: var(--surface); border-radius: 10px; padding: 14px; border: 1px solid rgba(200,255,0,0.15); text-align: center; }
+
+  /* Picker */
+  .picker { background: var(--surface); border-radius: 10px; padding: 14px; border: 1px solid rgba(200,255,0,0.25); margin-bottom: 20px; }
+  .picker-label { font-size: 10px; color: var(--accent); letter-spacing: 2px; text-transform: uppercase; margin-bottom: 12px; }
+  .picker-scroll { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; -webkit-overflow-scrolling: touch; }
+  .picker-scroll::-webkit-scrollbar { display: none; }
+  .picker-thumb { width: 64px; height: 80px; border-radius: 6px; overflow: hidden; flex-shrink: 0; border: 2px solid transparent; cursor: pointer; transition: border-color 0.15s; }
+  .picker-thumb:active { border-color: var(--accent); }
+  .picker-thumb img { width: 100%; height: 100%; object-fit: cover; }
+
+  /* Weight */
+  .log-card { background: var(--surface); border-radius: 12px; padding: 20px; margin-bottom: 20px; border: 1px solid var(--border); }
+  .section-label { font-size: 10px; color: var(--accent); letter-spacing: 3px; text-transform: uppercase; margin-bottom: 14px; }
+  .weight-inputs { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
+  .input-group label { display: block; font-size: 10px; color: var(--muted); margin-bottom: 6px; letter-spacing: 1px; }
+  .input-group input { background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; color: var(--text); font-family: 'DM Mono', monospace; outline: none; padding: 10px 14px; }
+  .weight-num { font-size: 22px; width: 130px; }
+  .weight-date { font-size: 13px; color-scheme: dark; }
+  .log-btn { background: var(--accent); color: var(--bg); border: none; border-radius: 8px; padding: 11px 24px; font-family: 'DM Mono', monospace; font-weight: 500; font-size: 13px; cursor: pointer; }
+  .log-btn:active { opacity: 0.85; }
+
+  /* Chart */
+  .chart-wrap { background: var(--surface); border-radius: 12px; padding: 20px 0 12px; margin-bottom: 20px; border: 1px solid var(--border); }
+  .chart-title { font-size: 10px; color: var(--accent); letter-spacing: 3px; text-transform: uppercase; margin-bottom: 16px; padding: 0 20px; }
+  canvas#weightChart { width: 100% !important; display: block; }
+  .chart-stats { display: flex; margin-top: 14px; border-top: 1px solid var(--border); padding-top: 14px; }
+  .chart-stat { flex: 1; text-align: center; border-right: 1px solid var(--border); }
+  .chart-stat:last-child { border-right: none; }
+  .chart-stat-val { font-family: 'Bebas Neue', sans-serif; font-size: 22px; color: #fff; line-height: 1; }
+  .chart-stat-val.accent { color: var(--accent); }
+  .chart-stat-label { font-size: 8px; color: var(--muted); letter-spacing: 1.5px; text-transform: uppercase; margin-top: 3px; }
+
+  /* Weight history */
+  .weight-list { display: flex; flex-direction: column; gap: 8px; }
+  .weight-row { display: flex; align-items: center; justify-content: space-between; background: var(--surface); border-radius: 8px; padding: 11px 14px; border: 1px solid var(--border); }
+  .weight-main { display: flex; align-items: baseline; gap: 12px; }
+  .weight-val { font-family: 'Bebas Neue', sans-serif; font-size: 24px; color: var(--text); }
+  .weight-unit { font-size: 12px; color: var(--muted); }
+  .weight-d { font-size: 11px; color: var(--muted); }
+  .weight-diff { font-size: 12px; font-weight: 500; }
+  .weight-diff.down { color: var(--green); }
+  .weight-diff.up { color: var(--red); }
+  .del-btn { background: none; border: 1px solid #2a2a2a; color: #444; border-radius: 5px; padding: 5px 10px; cursor: pointer; font-family: 'DM Mono', monospace; font-size: 11px; }
+  .del-btn:active { background: var(--red); color: #fff; border-color: var(--red); }
+
+  /* Modal */
+  .modal-bg {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.78); z-index: 100;
+    display: flex; align-items: center; justify-content: center;
+    padding: 20px;
+  }
+  .modal {
+    background: #161616; border: 1px solid #2a2a2a; border-radius: 14px;
+    padding: 28px; width: 100%; max-width: 340px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.6);
+  }
+  .modal-title { font-family: 'Bebas Neue', sans-serif; font-size: 22px; letter-spacing: 2px; color: var(--accent); margin-bottom: 22px; }
+  .modal-field { margin-bottom: 16px; }
+  .modal-field label { display: block; font-size: 10px; color: var(--muted); letter-spacing: 2px; text-transform: uppercase; margin-bottom: 7px; }
+  .modal-field input { width: 100%; background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; color: var(--text); padding: 10px 13px; font-family: 'DM Mono', monospace; font-size: 13px; outline: none; color-scheme: dark; }
+  .modal-btns { display: flex; gap: 10px; margin-top: 24px; }
+  .modal-btn-save { flex: 1; background: var(--accent); color: var(--bg); border: none; border-radius: 8px; padding: 12px; font-family: 'DM Mono', monospace; font-weight: 500; font-size: 13px; cursor: pointer; }
+  .modal-btn-cancel { flex: 1; background: none; color: var(--muted); border: 1px solid #2a2a2a; border-radius: 8px; padding: 12px; font-family: 'DM Mono', monospace; font-size: 13px; cursor: pointer; }
+
+  /* Toast */
+  .toast {
+    position: fixed; top: calc(var(--safe-top) + 12px); left: 50%; transform: translateX(-50%);
+    background: var(--accent); color: var(--bg); padding: 9px 20px; border-radius: 20px;
+    font-family: 'DM Mono', monospace; font-size: 12px; font-weight: 500;
+    z-index: 200; white-space: nowrap;
+    animation: toastIn 0.2s ease;
+  }
+  .toast.info { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+  @keyframes toastIn { from { opacity: 0; transform: translateX(-50%) translateY(-8px); } to { opacity: 1; transform: translateX(-50%) translateY(0); } }
+
+  /* Scrollbar */
+  .content::-webkit-scrollbar { width: 3px; }
+  .content::-webkit-scrollbar-track { background: transparent; }
+  .content::-webkit-scrollbar-thumb { background: #2a2a2a; border-radius: 2px; }
+
+  /* Export/import bar */
+  .data-bar { display: flex; gap: 8px; margin-bottom: 20px; }
+  .data-btn { flex: 1; padding: 10px; border-radius: 8px; font-family: 'DM Mono', monospace; font-size: 11px; cursor: pointer; border: 1px solid var(--border); background: var(--surface); color: var(--muted); transition: all 0.15s; text-align: center; }
+  .data-btn:active { border-color: var(--accent); color: var(--accent); }
+
+  input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; }
+  input[type=number] { -moz-appearance: textfield; }
+</style>
+</head>
+<body>
+
+<div id="app">
+  <div class="header">
+    <div class="header-top">
+      <div>
+        <div class="header-eyebrow">Body Transformation</div>
+        <div class="header-title">PROGRESS TRACKER</div>
+      </div>
+      <div style="text-align:right; padding-top:4px;">
+        <div class="stat-val" id="stat-lost" style="font-size:28px">—</div>
+        <div class="stat-label">lbs lost</div>
+      </div>
+    </div>
+    <div class="stats-row">
+      <div class="stat"><div class="stat-val" id="stat-photos">0</div><div class="stat-label">Photos</div></div>
+      <div class="stat"><div class="stat-val" id="stat-weighins">0</div><div class="stat-label">Weigh-ins</div></div>
+      <div class="stat"><div class="stat-val" id="stat-current">—</div><div class="stat-label">Current</div></div>
+      <div class="stat"><div class="stat-val" id="stat-start">—</div><div class="stat-label">Started</div></div>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('photos')" id="tab-photos">📷 Photos</button>
+    <button class="tab" onclick="switchTab('compare')" id="tab-compare">⚖️ Compare</button>
+    <button class="tab" onclick="switchTab('weight')" id="tab-weight">📉 Weight</button>
+  </div>
+
+  <div class="content" id="content"></div>
+</div>
+
+<!-- Modal -->
+<div class="modal-bg" id="modal" style="display:none" onclick="closeModal(event)">
+  <div class="modal" onclick="event.stopPropagation()">
+    <div class="modal-title">EDIT PHOTO</div>
+    <div class="modal-field">
+      <label>Label</label>
+      <input type="text" id="edit-label" placeholder="e.g. Week 4">
+    </div>
+    <div class="modal-field">
+      <label>Date</label>
+      <input type="date" id="edit-date">
+    </div>
+    <div class="modal-btns">
+      <button class="modal-btn-save" onclick="saveEdit()">Save</button>
+      <button class="modal-btn-cancel" onclick="document.getElementById('modal').style.display='none'">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast" style="display:none"></div>
+
+<!-- Hidden file input -->
+<input type="file" id="file-input" accept="image/*" style="display:none" onchange="handleFile(event)">
+<input type="file" id="import-input" accept=".json" style="display:none" onchange="handleImport(event)">
+
+<script>
+// ── Data ──────────────────────────────────────────────
+const DB_KEY = 'progress-tracker-v1';
+let db = { photos: [], weights: [] };
+let currentTab = 'photos';
+let editingId = null;
+let selectMode = null; // 'A' | 'B'
+let compareA = null;
+let compareB = null;
+let toastTimer = null;
+let overlayTimers = {};
+
+function load() {
+  try { db = JSON.parse(localStorage.getItem(DB_KEY)) || { photos: [], weights: [] }; }
+  catch { db = { photos: [], weights: [] }; }
+  if (!db.photos) db.photos = [];
+  if (!db.weights) db.weights = [];
+}
+
+function save() {
+  try { localStorage.setItem(DB_KEY, JSON.stringify(db)); } catch(e) {}
+}
+
+// ── Helpers ───────────────────────────────────────────
+const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+function fmtDate(iso) {
+  const d = new Date(iso);
+  if (isNaN(d)) return iso;
+  return `${MONTHS[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`;
+}
+function toDateInput(iso) {
+  const d = new Date(iso);
+  if (isNaN(d)) return new Date().toISOString().slice(0,10);
+  return d.toISOString().slice(0,10);
+}
+function toBase64(file) {
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res(r.result);
+    r.onerror = rej;
+    r.readAsDataURL(file);
+  });
+}
+function toast(msg, type='success') {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = 'toast' + (type === 'info' ? ' info' : '');
+  el.style.display = 'block';
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.style.display='none', 2400);
+}
+function updateStats() {
+  document.getElementById('stat-photos').textContent = db.photos.length;
+  document.getElementById('stat-weighins').textContent = db.weights.length;
+  const sorted = [...db.weights].sort((a,b) => new Date(a.date)-new Date(b.date));
+  const first = sorted[0]?.weight;
+  const last = sorted[sorted.length-1]?.weight;
+  document.getElementById('stat-current').textContent = last ? `${last}` : '—';
+  document.getElementById('stat-start').textContent = first ? `${first}` : '—';
+  const lost = first && last ? (first - last).toFixed(1) : null;
+  document.getElementById('stat-lost').textContent = lost !== null ? (lost > 0 ? lost : (lost < 0 ? `+${Math.abs(lost)}` : '0')) : '—';
+}
+
+// ── Tab switching ─────────────────────────────────────
+function switchTab(tab) {
+  currentTab = tab;
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('tab-'+tab).classList.add('active');
+  render();
+}
+
+// ── Render ────────────────────────────────────────────
+function render() {
+  updateStats();
+  if (currentTab === 'photos') renderPhotos();
+  else if (currentTab === 'compare') renderCompare();
+  else renderWeight();
+}
+
+// ── PHOTOS ────────────────────────────────────────────
+function renderPhotos() {
+  const el = document.getElementById('content');
+  let photoGrid = '';
+  if (db.photos.length === 0) {
+    photoGrid = `<div class="empty"><div class="big">📸</div>No photos yet — add your first one above</div>`;
+  } else {
+    photoGrid = `<div class="photo-grid">` + db.photos.map(p => `
+      <div class="photo-card" id="card-${p.id}" onclick="toggleOverlay(${p.id})">
+        <img src="${p.src}" alt="${p.label}" loading="lazy">
+        <div class="photo-overlay">
+          <div class="photo-label">${p.label}</div>
+          <div class="photo-date">${fmtDate(p.date)}</div>
+          <div class="overlay-btns">
+            <button class="overlay-btn edit" onclick="event.stopPropagation(); openEdit(${p.id})">Edit</button>
+            <button class="overlay-btn del" onclick="event.stopPropagation(); deletePhoto(${p.id})">Remove</button>
+          </div>
+        </div>
+      </div>`).join('') + `</div>`;
+  }
+
+  el.innerHTML = `
+    <div class="data-bar">
+      <div class="data-btn" onclick="document.getElementById('import-input').click()">⬆ Import Backup</div>
+      <div class="data-btn" onclick="exportData()">⬇ Export Backup</div>
+    </div>
+    <div class="upload-zone" id="upload-zone" onclick="document.getElementById('file-input').click()"
+      ondragover="event.preventDefault(); this.classList.add('dragging')"
+      ondragleave="this.classList.remove('dragging')"
+      ondrop="handleDrop(event)">
+      <div class="icon">📸</div>
+      <div class="hint">Tap to add a photo or <span>browse</span></div>
+      <div class="sub">JPG · PNG · WEBP</div>
+      <div class="label-row" onclick="event.stopPropagation()">
+        <input type="text" id="photo-label" placeholder="Label (e.g. Week 4)" style="flex:1;background:#1a1a1a;border:1px solid #333;border-radius:8px;color:#f0f0f0;padding:9px 12px;font-family:'DM Mono',monospace;font-size:12px;outline:none;">
+      </div>
+    </div>
+    ${photoGrid}
+  `;
+}
+
+function toggleOverlay(id) {
+  const card = document.getElementById('card-'+id);
+  if (!card) return;
+  const isShowing = card.classList.contains('show-overlay');
+  // hide all
+  document.querySelectorAll('.photo-card.show-overlay').forEach(c => c.classList.remove('show-overlay'));
+  if (!isShowing) card.classList.add('show-overlay');
+}
+
+async function handleFile(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  await addPhoto(file);
+  e.target.value = '';
+}
+
+async function handleDrop(e) {
+  e.preventDefault();
+  e.currentTarget.classList.remove('dragging');
+  const file = e.dataTransfer.files[0];
+  await addPhoto(file);
+}
+
+async function addPhoto(file) {
+  if (!file || !file.type.startsWith('image/')) return;
+  const label = (document.getElementById('photo-label')?.value || '').trim();
+  const src = await toBase64(file);
+  db.photos.push({
+    id: Date.now(),
+    date: new Date().toISOString(),
+    label: label || fmtDate(new Date().toISOString()),
+    src
+  });
+  save();
+  toast('Photo added!');
+  render();
+}
+
+function deletePhoto(id) {
+  if (!confirm('Remove this photo?')) return;
+  db.photos = db.photos.filter(p => p.id !== id);
+  if (compareA?.id === id) compareA = null;
+  if (compareB?.id === id) compareB = null;
+  save();
+  toast('Photo removed', 'info');
+  render();
+}
+
+function openEdit(id) {
+  const p = db.photos.find(x => x.id === id);
+  if (!p) return;
+  editingId = id;
+  document.getElementById('edit-label').value = p.label;
+  document.getElementById('edit-date').value = toDateInput(p.date);
+  document.getElementById('modal').style.display = 'flex';
+}
+
+function closeModal(e) {
+  document.getElementById('modal').style.display = 'none';
+}
+
+function saveEdit() {
+  const p = db.photos.find(x => x.id === editingId);
+  if (!p) return;
+  p.label = document.getElementById('edit-label').value.trim() || p.label;
+  p.date = document.getElementById('edit-date').value + 'T12:00:00.000Z';
+  if (compareA?.id === editingId) compareA = {...compareA, ...p};
+  if (compareB?.id === editingId) compareB = {...compareB, ...p};
+  save();
+  document.getElementById('modal').style.display = 'none';
+  toast('Photo updated!');
+  render();
+}
+
+// ── COMPARE ───────────────────────────────────────────
+function renderCompare() {
+  const el = document.getElementById('content');
+  if (db.photos.length < 2) {
+    el.innerHTML = `<div class="empty"><div class="big">⚖️</div>Add at least 2 photos to compare</div>`;
+    return;
+  }
+
+  const pickerHTML = selectMode ? `
+    <div class="picker">
+      <div class="picker-label">Select Photo ${selectMode}</div>
+      <div class="picker-scroll">
+        ${db.photos.map(p => `
+          <div class="picker-thumb" onclick="pickPhoto(${p.id})">
+            <img src="${p.src}" alt="${p.label}" loading="lazy">
+          </div>`).join('')}
+      </div>
+    </div>` : '';
+
+  const panelHTML = ['A','B'].map(side => {
+    const photo = side === 'A' ? compareA : compareB;
+    return `
+      <div class="compare-panel">
+        <div class="compare-header">
+          <span class="compare-side-label">${side === 'A' ? 'BEFORE' : 'AFTER'}</span>
+          ${photo ? `<span style="font-size:9px;color:#555">${fmtDate(photo.date)}</span>` : ''}
+        </div>
+        ${photo
+          ? `<img class="compare-img" src="${photo.src}" alt="${side}"><div class="compare-caption">${photo.label}</div>`
+          : `<div class="compare-placeholder"><span style="font-size:28px">🖼️</span>Choose Photo ${side}</div>`}
+      </div>`;
+  }).join('');
+
+  const diffHTML = (compareA && compareB) ? `
+    <div class="diff-box">
+      <div style="font-size:9px;color:#555;letter-spacing:2px;text-transform:uppercase;margin-bottom:6px">Time Between Photos</div>
+      <div style="font-family:'Bebas Neue',sans-serif;font-size:26px;color:var(--accent)">
+        ${Math.abs(Math.round((new Date(compareB.date) - new Date(compareA.date)) / 86400000))} days
+      </div>
+    </div>` : '';
+
+  el.innerHTML = `
+    <div class="compare-btns">
+      <button class="compare-btn ${selectMode==='A'?'selecting':''}" onclick="setSelectMode('A')">
+        ${selectMode==='A' ? 'Selecting A...' : 'Choose Photo A'}
+      </button>
+      <button class="compare-btn ${selectMode==='B'?'selecting':''}" onclick="setSelectMode('B')">
+        ${selectMode==='B' ? 'Selecting B...' : 'Choose Photo B'}
+      </button>
+      ${(compareA||compareB) ? `<button class="compare-btn clear" onclick="clearCompare()">Clear</button>` : ''}
+    </div>
+    ${pickerHTML}
+    <div class="compare-grid">${panelHTML}</div>
+    ${diffHTML}
+  `;
+}
+
+function setSelectMode(side) {
+  selectMode = selectMode === side ? null : side;
+  renderCompare();
+}
+
+function pickPhoto(id) {
+  const p = db.photos.find(x => x.id === id);
+  if (!p) return;
+  if (selectMode === 'A') compareA = p;
+  else if (selectMode === 'B') compareB = p;
+  selectMode = null;
+  renderCompare();
+}
+
+function clearCompare() {
+  compareA = null; compareB = null; selectMode = null;
+  renderCompare();
+}
+
+// ── WEIGHT ────────────────────────────────────────────
+function renderWeight() {
+  const el = document.getElementById('content');
+  const sorted = [...db.weights].sort((a,b) => new Date(a.date)-new Date(b.date));
+  const first = sorted[0]?.weight;
+  const last = sorted[sorted.length-1]?.weight;
+  const lost = first && last ? (first - last).toFixed(1) : null;
+
+  const chartHTML = sorted.length > 1 ? `
+    <div class="chart-wrap">
+      <div class="chart-title">Weight Trend</div>
+      <canvas id="weightChart" height="180"></canvas>
+      ${lost ? `
+      <div class="chart-stats">
+        <div class="chart-stat"><div class="chart-stat-val">${first}</div><div class="chart-stat-label">Started</div></div>
+        <div class="chart-stat"><div class="chart-stat-val">${last}</div><div class="chart-stat-label">Current</div></div>
+        <div class="chart-stat"><div class="chart-stat-val accent">${lost}</div><div class="chart-stat-label">Lost</div></div>
+        <div class="chart-stat"><div class="chart-stat-val">${db.weights.length}</div><div class="chart-stat-label">Entries</div></div>
+      </div>` : ''}
+    </div>` : '';
+
+  const histHTML = db.weights.length === 0
+    ? `<div class="empty"><div class="big">📉</div>No entries yet — log your first weight above</div>`
+    : `<div style="font-size:10px;color:#555;letter-spacing:2px;text-transform:uppercase;margin-bottom:10px">History</div>
+       <div class="weight-list">
+        ${[...sorted].reverse().map((w, ri) => {
+          const origIdx = sorted.indexOf(w);
+          const prev = sorted[origIdx - 1];
+          const diff = prev ? (w.weight - prev.weight).toFixed(1) : null;
+          const diffClass = diff === null ? '' : (parseFloat(diff) < 0 ? 'down' : parseFloat(diff) > 0 ? 'up' : '');
+          const diffLabel = diff !== null ? (parseFloat(diff) > 0 ? '+'+diff : diff) + ' lbs' : '';
+          return `
+            <div class="weight-row">
+              <div>
+                <div class="weight-main">
+                  <span class="weight-val">${w.weight}</span>
+                  <span class="weight-unit">lbs</span>
+                  ${diff !== null ? `<span class="weight-diff ${diffClass}">${diffLabel}</span>` : ''}
+                </div>
+                <div class="weight-d">${fmtDate(w.date + 'T00:00:00')}</div>
+              </div>
+              <button class="del-btn" onclick="deleteWeight(${w.id})">✕</button>
+            </div>`;
+        }).join('')}
+       </div>`;
+
+  el.innerHTML = `
+    <div class="log-card">
+      <div class="section-label">Log Weight</div>
+      <div class="weight-inputs">
+        <div class="input-group">
+          <label>Weight (lbs)</label>
+          <input class="input-group weight-num" type="number" id="w-val" placeholder="185" inputmode="decimal">
+        </div>
+        <div class="input-group">
+          <label>Date</label>
+          <input class="input-group weight-date" type="date" id="w-date" value="${new Date().toISOString().slice(0,10)}">
+        </div>
+        <button class="log-btn" onclick="addWeight()">Log It</button>
+      </div>
+    </div>
+    ${chartHTML}
+    ${histHTML}
+  `;
+
+  if (sorted.length > 1) drawChart(sorted);
+}
+
+function drawChart(sorted) {
+  const canvas = document.getElementById('weightChart');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const dpr = window.devicePixelRatio || 1;
+  const W = canvas.parentElement.clientWidth;
+  const H = 180;
+  canvas.style.width = W + 'px';
+  canvas.style.height = H + 'px';
+  canvas.width = W * dpr;
+  canvas.height = H * dpr;
+  ctx.scale(dpr, dpr);
+
+  const pad = { top: 12, right: 20, bottom: 30, left: 44 };
+  const w = W - pad.left - pad.right;
+  const h = H - pad.top - pad.bottom;
+
+  const vals = sorted.map(x => x.weight);
+  const minV = Math.min(...vals) - 2;
+  const maxV = Math.max(...vals) + 2;
+
+  const xs = sorted.map((_, i) => pad.left + (i / (sorted.length - 1)) * w);
+  const ys = sorted.map(x => pad.top + h - ((x.weight - minV) / (maxV - minV)) * h);
+
+  // Grid lines
+  ctx.strokeStyle = '#1e1e1e';
+  ctx.lineWidth = 1;
+  const steps = 4;
+  for (let i = 0; i <= steps; i++) {
+    const y = pad.top + (i / steps) * h;
+    ctx.beginPath(); ctx.moveTo(pad.left, y); ctx.lineTo(pad.left + w, y); ctx.stroke();
+    const val = maxV - (i / steps) * (maxV - minV);
+    ctx.fillStyle = '#444';
+    ctx.font = `10px 'DM Mono', monospace`;
+    ctx.textAlign = 'right';
+    ctx.fillText(Math.round(val), pad.left - 6, y + 3);
+  }
+
+  // X labels (show up to 5)
+  ctx.fillStyle = '#444';
+  ctx.font = `9px 'DM Mono', monospace`;
+  ctx.textAlign = 'center';
+  const step = Math.ceil(sorted.length / 5);
+  sorted.forEach((entry, i) => {
+    if (i % step !== 0 && i !== sorted.length - 1) return;
+    const d = new Date(entry.date + 'T00:00:00');
+    const label = `${MONTHS[d.getMonth()]} ${d.getDate()}`;
+    ctx.fillText(label, xs[i], H - 6);
+  });
+
+  // Start line
+  ctx.strokeStyle = '#2a2a2a';
+  ctx.lineWidth = 1;
+  ctx.setLineDash([4, 4]);
+  const startY = ys[0];
+  ctx.beginPath(); ctx.moveTo(pad.left, startY); ctx.lineTo(pad.left + w, startY); ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Line
+  ctx.strokeStyle = '#c8ff00';
+  ctx.lineWidth = 2.5;
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  xs.forEach((x, i) => i === 0 ? ctx.moveTo(x, ys[i]) : ctx.lineTo(x, ys[i]));
+  ctx.stroke();
+
+  // Dots
+  xs.forEach((x, i) => {
+    ctx.beginPath();
+    ctx.arc(x, ys[i], 4, 0, Math.PI * 2);
+    ctx.fillStyle = '#c8ff00';
+    ctx.fill();
+    ctx.strokeStyle = '#0d0d0d';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  });
+}
+
+function addWeight() {
+  const val = parseFloat(document.getElementById('w-val').value);
+  const date = document.getElementById('w-date').value;
+  if (isNaN(val) || val <= 0 || !date) return;
+  db.weights.push({ id: Date.now(), date, weight: val });
+  save();
+  toast(`${val} lbs logged!`);
+  render();
+}
+
+function deleteWeight(id) {
+  db.weights = db.weights.filter(w => w.id !== id);
+  save();
+  render();
+}
+
+// ── Export / Import ───────────────────────────────────
+function exportData() {
+  const json = JSON.stringify(db, null, 2);
+  const blob = new Blob([json], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `progress-backup-${new Date().toISOString().slice(0,10)}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+  toast('Backup exported!');
+}
+
+function handleImport(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const r = new FileReader();
+  r.onload = () => {
+    try {
+      const imported = JSON.parse(r.result);
+      if (!imported.photos || !imported.weights) throw new Error();
+      if (!confirm(`Import ${imported.photos.length} photos and ${imported.weights.length} weight entries? This will replace your current data.`)) return;
+      db = imported;
+      save();
+      toast('Data imported!');
+      render();
+    } catch { toast('Invalid backup file', 'info'); }
+  };
+  r.readAsText(file);
+  e.target.value = '';
+}
+
+// ── Service Worker ────────────────────────────────────
+if ('serviceWorker' in navigator) {
+  const swCode = `
+    const CACHE = 'progress-tracker-v1';
+    const URLS = [self.registration.scope];
+    self.addEventListener('install', e => {
+      e.waitUntil(caches.open(CACHE).then(c => c.addAll(URLS)).then(() => self.skipWaiting()));
+    });
+    self.addEventListener('activate', e => {
+      e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+    });
+    self.addEventListener('fetch', e => {
+      e.respondWith(caches.match(e.request).then(r => r || fetch(e.request).then(res => {
+        const clone = res.clone();
+        caches.open(CACHE).then(c => c.put(e.request, clone));
+        return res;
+      }).catch(() => caches.match(e.request))));
+    });
+  `;
+  const swBlob = new Blob([swCode], { type: 'application/javascript' });
+  const swUrl = URL.createObjectURL(swBlob);
+  navigator.serviceWorker.register(swUrl).catch(() => {});
+}
+
+// ── Init ──────────────────────────────────────────────
+load();
+render();
+</script>
+</body>
+</html>
